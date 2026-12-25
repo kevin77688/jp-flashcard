@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -123,20 +122,19 @@ fun WordsScreen(onAdd: () -> Unit, onOpen: (String) -> Unit, onReview: (String) 
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.weight(1f, fill = false),
                 ) {
+                    // The bottom padding lets the last word scroll clear of the button floating over the list.
                     // A word added on another device lands at the top; LazyColumn would otherwise keep the
                     // old first row in place and leave the new one scrolled out of view.
                     val listState = rememberLazyListState()
                     LaunchedEffect(filtered.firstOrNull()?.id) {
                         if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
                     }
-                    LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 6.dp, horizontal = 0.dp)) {
+                    LazyColumn(state = listState, contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)) {
                         items(filtered, key = { it.id }) { w ->
                             WordRow(w, settings.kanaOnly, onClick = { onOpen(w.id) })
                         }
                     }
                 }
-                // Room below the card so the FAB never covers the last word.
-                Spacer(Modifier.height(88.dp))
             }
         }
         ExtendedFloatingActionButton(

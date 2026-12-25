@@ -9,6 +9,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.style.TextOverflow
 import com.kevin77688.jpflashcard.domain.ReviewMode
@@ -209,6 +210,11 @@ fun ReviewScreen(deck: String, onClose: () -> Unit) {
         if (flipped && current != null && !speakOnFront && settings.autoPlay) container.speaker.speak(current.speech, settings.speechRate, current.written)
     }
 
+    // Tied to this presentation of the card, so rating or switching mode cancels it instead of flipping the next card.
+    LaunchedEffect(index, picked) {
+        if (picked != null) { delay(650); flipped = true }
+    }
+
     fun rate(rating: Int) {
         val item = current ?: return
         val now = System.currentTimeMillis()
@@ -217,7 +223,7 @@ fun ReviewScreen(deck: String, onClose: () -> Unit) {
             is ReviewItem.Word -> container.cards.saveWordReview(item.card.id, next)
             is ReviewItem.KanaCard -> container.cards.saveKanaReview(item.key, next)
         }
-        tally[rating - 1] = tally[rating - 1] + 1
+        tally[next.lastRating - 1] = tally[next.lastRating - 1] + 1
         reviewed.value += 1
         if (rating == 1) {
             // Bring a forgotten card back a few cards later in this session.
@@ -262,22 +268,23 @@ fun ReviewScreen(deck: String, onClose: () -> Unit) {
                 initialSize == 0 -> EmptyState(onClose)
                 current == null -> DoneState(reviewed.value, tally, onClose)
                 else -> {
-                    FlipCard(
-                        item = current,
-                        mode = mode,
-                        flipped = flipped,
-                        kanaOnly = settings.kanaOnly,
-                        showSpeakOnFront = speakOnFront,
-                        soundPrompt = confusableDeck,
-                        onFlip = { if (choice == null || picked != null) flipped = !flipped },
-                        onSpeak = { container.speaker.speak(current.speech, settings.speechRate, current.written) },
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    )
+                    // A new card per position: reusing it would animate the flip back while already
+                    // showing the next card's answer. The item key won't do, as forgotten cards return.
+                    key(index) {
+                        FlipCard(
+                            item = current,
+                            mode = mode,
+                            flipped = flipped,
+                            kanaOnly = settings.kanaOnly,
+                            showSpeakOnFront = speakOnFront,
+                            soundPrompt = confusableDeck,
+                            onFlip = { if (choice == null || picked != null) flipped = !flipped },
+                            onSpeak = { container.speaker.speak(current.speech, settings.speechRate, current.written) },
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
+                    }
                     when {
-                        choice != null && !flipped -> ChoiceGrid(choice, picked) { i ->
-                            picked = i
-                            scope.launch { delay(650); flipped = true }
-                        }
+                        choice != null && !flipped -> ChoiceGrid(choice, picked) { picked = it }
                         flipped -> {
                             if (choice != null && picked != null) ChoiceResult(choice, picked!!)
                             RatingBar(current.srs, ::rate)
@@ -523,10 +530,15 @@ private fun CardBack(item: ReviewItem, onSpeak: () -> Unit) {
 private fun RatingBar(state: SrsState, onRate: (Int) -> Unit) {
     val colors = LocalRatingColors.current.colors
     val now = remember(state) { System.currentTimeMillis() }
+    val options = if (state.isRelearning) listOf(1 to "還是忘了", 2 to "明天再背") else ratingLabels.mapIndexed { i, label -> i + 1 to label }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("有多熟？", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            if (state.isRelearning) "剛剛忘了，這次想起來了嗎？" else "有多熟？",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(84.dp)) {
-            (1..5).forEach { r ->
+            options.forEach { (r, label) ->
                 val color = colors[r - 1]
                 Surface(
                     onClick = { onRate(r) },
@@ -536,8 +548,8 @@ private fun RatingBar(state: SrsState, onRate: (Int) -> Unit) {
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("$r", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                        Text(ratingLabels[r - 1], style = MaterialTheme.typography.labelLarge)
+                        if (!state.isRelearning) Text("$r", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                        Text(label, style = if (state.isRelearning) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
                         Text(Srs.previewLabel(state, r, now), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

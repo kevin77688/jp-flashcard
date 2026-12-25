@@ -15,6 +15,9 @@ data class SrsState(
     val lastReviewed: Long = 0L,
 ) {
     val isNew: Boolean get() = reps == 0
+
+    /** Forgotten the last time it was shown, and not yet recalled since. */
+    val isRelearning: Boolean get() = lastRating == 1
 }
 
 /**
@@ -25,6 +28,9 @@ data class SrsState(
  * 3 想了一下：a little longer than last time.
  * 4 記得：interval × ease.
  * 5 秒答：interval × ease × bonus, and the card gets easier.
+ *
+ * A card that was just forgotten always comes back tomorrow once recalled: having seen the answer
+ * minutes ago says little about how well it is known, so any rating but 1 counts as 2 模糊.
  */
 object Srs {
     const val DEFAULT_EASE = 2.5
@@ -37,6 +43,16 @@ object Srs {
 
     fun review(state: SrsState, rating: Int, now: Long): SrsState {
         require(rating in 1..5) { "rating must be 1..5" }
+        if (state.isRelearning && rating != 1) {
+            // The ease already dropped when the card was forgotten, so it is left alone here.
+            return state.copy(
+                due = now + DAY_MS,
+                intervalDays = 1.0,
+                reps = state.reps + 1,
+                lastRating = 2,
+                lastReviewed = now,
+            )
+        }
         val ease = (state.ease + when (rating) {
             1 -> -0.20
             2 -> -0.15

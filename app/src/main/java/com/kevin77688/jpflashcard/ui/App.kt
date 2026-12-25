@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -113,7 +115,9 @@ private fun MainScaffold() {
                 }
             },
         ) { padding ->
-            Box(Modifier.padding(bottom = padding.calculateBottomPadding())) { AppNavHost(nav) }
+            // Mark the bar's space as used, or the screens' own insets (navigation bar, keyboard) add it again.
+            val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+            Box(Modifier.padding(bottom).consumeWindowInsets(bottom)) { AppNavHost(nav) }
         }
     }
 }
