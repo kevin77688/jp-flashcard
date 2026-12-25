@@ -40,6 +40,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kevin77688.jpflashcard.data.AppContainer
 import com.kevin77688.jpflashcard.ui.components.Hanko
+import com.kevin77688.jpflashcard.ui.review.ReviewScreen
 
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("no container") }
 val LocalIsWide = staticCompositionLocalOf { false }

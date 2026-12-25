@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kevin77688.jpflashcard.domain.Decks
 import com.kevin77688.jpflashcard.domain.Kana
 import com.kevin77688.jpflashcard.domain.KanaGroup
 import com.kevin77688.jpflashcard.domain.KanaScript
@@ -75,7 +76,7 @@ fun KanaScreen(onPractice: (String) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("五十音", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 Button(
-                    onClick = { onPractice("kana:${script.prefix}:${group.name}") },
+                    onClick = { onPractice(Decks.kana(script, group)) },
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     Icon(Icons.Rounded.School, null, Modifier.size(20.dp))
@@ -98,7 +99,7 @@ fun KanaScreen(onPractice: (String) -> Unit) {
                 }
             }
             Surface(
-                onClick = { onPractice(CONFUSABLE_DECK) },
+                onClick = { onPractice(Decks.CONFUSABLE) },
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

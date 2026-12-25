@@ -25,6 +25,9 @@ data class WordCard(
     /** The spelling shown when kanji display is wanted, falling back to kana. */
     val written: String get() = kanji?.takeIf { it.isNotBlank() } ?: kana
 
+    /** The meaning shown on a card: Chinese if there is one, otherwise the first English gloss. */
+    val shownMeaning: String get() = meaning.ifBlank { meaningEn.lineSequence().firstOrNull().orEmpty() }
+
     fun effectiveDisplay(kanaOnly: Boolean): DisplayMode = when {
         kanaOnly || kanji.isNullOrBlank() -> DisplayMode.KANA
         else -> display

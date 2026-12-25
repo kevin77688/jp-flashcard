@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "jp-flashcard"
-include(":app")
+include(":app", ":domain")

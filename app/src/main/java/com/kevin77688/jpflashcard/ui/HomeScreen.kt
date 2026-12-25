@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kevin77688.jpflashcard.domain.Decks
 import com.kevin77688.jpflashcard.domain.Kana
 import com.kevin77688.jpflashcard.domain.KanaScript
 import com.kevin77688.jpflashcard.domain.Srs
@@ -148,7 +149,7 @@ private fun ReviewHero(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (due > 0) {
                     Button(
-                        onClick = { onReview("words") },
+                        onClick = { onReview(Decks.DUE_WORDS) },
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.onPrimary, contentColor = scheme.primary),
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -159,7 +160,7 @@ private fun ReviewHero(
                     }
                 } else if (total > 0) {
                     Button(
-                        onClick = { onReview("words-all") },
+                        onClick = { onReview(Decks.ALL_WORDS) },
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.onPrimary, contentColor = scheme.primary),
                         shape = RoundedCornerShape(14.dp),
                     ) { Text("全部再練一次") }
@@ -193,7 +194,7 @@ private fun KanaProgressCard(
     val due = states.count { it != null && !it.isNew && it.due <= now }
     val mastery = states.map { Srs.mastery(it) }.average().toFloat()
     Card(
-        onClick = { onReview("kana:${script.prefix}:ALL") },
+        onClick = { onReview(Decks.kana(script)) },
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),

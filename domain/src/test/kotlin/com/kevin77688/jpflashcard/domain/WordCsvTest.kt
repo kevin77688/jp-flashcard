@@ -1,8 +1,5 @@
-package com.kevin77688.jpflashcard
+package com.kevin77688.jpflashcard.domain
 
-import com.kevin77688.jpflashcard.domain.DisplayMode
-import com.kevin77688.jpflashcard.domain.WordCard
-import com.kevin77688.jpflashcard.domain.WordCsv
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

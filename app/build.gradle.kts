@@ -38,6 +38,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":domain"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -65,4 +67,5 @@ dependencies {
     implementation("jp.hiroshiba.voicevoxcore:voicevoxcore-android:0.17.1")
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }

@@ -1,6 +1,5 @@
-package com.kevin77688.jpflashcard
+package com.kevin77688.jpflashcard.domain
 
-import com.kevin77688.jpflashcard.domain.Conjugation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
