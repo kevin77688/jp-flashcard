@@ -19,7 +19,7 @@ class AppContainer(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val auth = AuthRepository()
-    val cards = CardRepository(auth)
+    val cards = CardRepository(auth, scope)
     val settingsRepo = SettingsRepository(context)
     val dictionary = Dictionary(context)
     val llm = LlmClient()

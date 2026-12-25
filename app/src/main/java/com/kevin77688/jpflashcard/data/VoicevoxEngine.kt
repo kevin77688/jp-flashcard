@@ -62,12 +62,12 @@ class VoicevoxEngine(context: Context) {
     private fun unpack(): File {
         val dir = File(appContext.noBackupFilesDir, "voicevox")
         val marker = File(dir, "version")
-        val stamp = appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime.toString()
+        val files = appContext.assets.list("voicevox/dic").orEmpty().map { "dic/$it" } + MODEL
+        val stamp = apkFilesStamp(appContext, files.map { "assets/voicevox/$it" } + NATIVE_LIBRARIES)
         if (marker.takeIf { it.exists() }?.readText() == stamp) return dir
         val started = System.currentTimeMillis()
         dir.deleteRecursively()
         File(dir, "dic").mkdirs()
-        val files = appContext.assets.list("voicevox/dic").orEmpty().map { "dic/$it" } + MODEL
         for (name in files) {
             val target = File(dir, name)
             val tmp = File(target.path + ".tmp")
@@ -109,6 +109,8 @@ class VoicevoxEngine(context: Context) {
     companion object {
         private const val TAG = "Voicevox"
         private const val MODEL = "0.vvm"
+        /** Part of the stamp too: a newer engine may pronounce words differently. */
+        private val NATIVE_LIBRARIES = listOf("lib/arm64-v8a/libvoicevox_core_java_api.so", "lib/arm64-v8a/libvoicevox_onnxruntime.so")
         /** 四国めたん ノーマル: a clear, neutral voice suited to learners. */
         const val STYLE = 2
         const val CREDIT = "VOICEVOX:四国めたん"

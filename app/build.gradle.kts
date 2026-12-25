@@ -23,7 +23,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // The app is not published. Sharing the debug key lets this build replace the debug one
+            // without uninstalling, and keeps Google sign-in working (Firebase knows only this key).
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

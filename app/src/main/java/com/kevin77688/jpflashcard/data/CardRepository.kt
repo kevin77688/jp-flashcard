@@ -7,15 +7,24 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import com.kevin77688.jpflashcard.domain.DisplayMode
+import com.kevin77688.jpflashcard.domain.Srs
 import com.kevin77688.jpflashcard.domain.SrsState
 import com.kevin77688.jpflashcard.domain.WordCard
 import com.kevin77688.jpflashcard.domain.WordDraft
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
@@ -25,21 +34,11 @@ import kotlinx.coroutines.withTimeout
  * Content edits and review results update different fields, so a Mac edit and a phone review never clobber each other.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class CardRepository(private val auth: AuthRepository) {
+class CardRepository(private val auth: AuthRepository, scope: CoroutineScope) {
     private val db = FirebaseFirestore.getInstance()
 
     private fun userDoc(uid: String) = db.collection("users").document(uid)
     private fun uidOrNull() = auth.currentUser?.uid
-
-    val words: Flow<List<WordCard>> = auth.userFlow.flatMapLatest { user ->
-        if (user == null) flowOf(emptyList()) else callbackFlow {
-            val reg = userDoc(user.uid).collection("words").addSnapshotListener { snap, err ->
-                if (err != null) Log.w(TAG, "words listener", err)
-                if (snap != null) trySend(snap.documents.mapNotNull { it.toWordCard() }.sortedByDescending { it.createdAt })
-            }
-            awaitClose { reg.remove() }
-        }
-    }
 
     /**
      * Whether what we show is confirmed by the server. Firestore listeners are live (changes from the
@@ -47,20 +46,31 @@ class CardRepository(private val auth: AuthRepository) {
      */
     data class SyncStatus(val fromCache: Boolean, val pendingWrites: Boolean, val serverAt: Long?)
 
-    val syncStatus: Flow<SyncStatus?> = auth.userFlow.flatMapLatest { user ->
-        if (user == null) flowOf(null) else callbackFlow {
+    private class WordsSnapshot(val words: List<WordCard>, val sync: SyncStatus?)
+
+    /** One listener for both the words and their sync state. */
+    private val snapshots: Flow<WordsSnapshot> = auth.userFlow.flatMapLatest { user ->
+        if (user == null) flowOf(WordsSnapshot(emptyList(), null)) else callbackFlow {
             var serverAt: Long? = null
             val reg = userDoc(user.uid).collection("words").addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
-                if (err != null) Log.w(TAG, "sync listener", err)
+                if (err != null) Log.w(TAG, "words listener", err)
                 if (snap != null) {
-                    val meta = snap.metadata
-                    if (!meta.isFromCache) serverAt = System.currentTimeMillis()
-                    trySend(SyncStatus(meta.isFromCache, meta.hasPendingWrites(), serverAt))
+                    if (!snap.metadata.isFromCache) serverAt = System.currentTimeMillis()
+                    trySend(snap to serverAt)
                 }
             }
             awaitClose { reg.remove() }
-        }
-    }
+        }.conflate().map { (snap, serverAt) ->
+            WordsSnapshot(
+                words = snap.documents.mapNotNull { it.toWordCard() }.sortedByDescending { it.createdAt },
+                sync = SyncStatus(snap.metadata.isFromCache, snap.metadata.hasPendingWrites(), serverAt),
+            )
+        }.flowOn(Dispatchers.Default)
+    }.shareIn(scope, SharingStarted.Eagerly, replay = 1)
+
+    /** Newest first. */
+    val words: Flow<List<WordCard>> = snapshots.map { it.words }.distinctUntilChanged()
+    val syncStatus: Flow<SyncStatus?> = snapshots.map { it.sync }
 
     /** Manual "sync now": reconnects Firestore and waits for a fresh copy from the server. */
     suspend fun refresh() {
@@ -143,7 +153,7 @@ class CardRepository(private val auth: AuthRepository) {
         return SrsState(
             due = num("due")?.toLong() ?: 0L,
             intervalDays = num("intervalDays")?.toDouble() ?: 0.0,
-            ease = num("ease")?.toDouble() ?: com.kevin77688.jpflashcard.domain.Srs.DEFAULT_EASE,
+            ease = num("ease")?.toDouble() ?: Srs.DEFAULT_EASE,
             reps = num("reps")?.toInt() ?: 0,
             lapses = num("lapses")?.toInt() ?: 0,
             lastRating = num("lastRating")?.toInt() ?: 0,

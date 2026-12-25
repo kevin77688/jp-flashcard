@@ -9,17 +9,34 @@
 ```bash
 ./tools/fetch_voicevox.sh   # 第一次建置前：下載 VOICEVOX 語音引擎（約 110 MB，不放進 git）
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
-./gradlew assembleDebug testDebugUnitTest
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :domain:test :app:testDebugUnitTest :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
+
+平常使用裝正式版（`assembleRelease`），畫面比除錯版順、檔案也比較小。開發時改用 `assembleDebug`，APK 在 `app/build/outputs/apk/debug/app-debug.apk`。兩者的 App ID 和簽章相同，可以互相覆蓋安裝。
 
 `app/google-services.json` 不在 repo 裡（已 gitignore），請從 Firebase 主控台（專案 `jp-flashcard-1c8f9`）下載後放進 `app/`。
 
+## 開發
+
+更新手機上的 App 一律用 `adb install -r`。不要執行 `adb uninstall`、`pm clear` 或 `connectedAndroidTest`（測試結束會解除安裝 App），否則還沒同步的單字、AI 金鑰和設定都會消失。
+
+在真機上評分會改到真實的複習進度。要試複習畫面，請安裝除錯版，再開啟用假單字的預覽，它不會儲存任何東西：
+
+```bash
+adb shell am start -n com.kevin77688.jpflashcard/androidx.compose.ui.tooling.PreviewActivity --es composable com.kevin77688.jpflashcard.ui.review.ReviewPreviewKt.ReviewPreview
+```
+
+推送後，GitHub Actions（`.github/workflows/test.yml`）會執行 `:domain:test`。App 需要不在 repo 裡的 Firebase 設定和語音檔，所以只在本機建置。
+
 ## 架構
 
-- `domain/`：羅馬拼音 ⇄ 假名、SRS 排程、振り仮名切分、五十音資料（純 Kotlin，有單元測試）
+`:domain` 模組是純 Kotlin，不依賴 Android，規則都放在這裡並有單元測試：羅馬拼音 ⇄ 假名、SRS 排程（`Srs`）、複習流程（`ReviewSession`、`Decks`、`Choice`）、振り仮名切分、五十音資料、單字搜尋與 CSV。
+
+`:app` 模組：
+
 - `data/`：Firebase Auth（Credential Manager 的 Google 登入）、Firestore（離線快取即本地資料庫）、TTS、JMdict 詞典、OpenAI 相容 LLM
-- `ui/`：Jetpack Compose 畫面；寬度 ≥ 600dp 時改用側邊導覽與雙欄版面
+- `ui/`：Jetpack Compose 畫面，每個畫面一個套件，狀態與邏輯在各自的 `ViewModel`；寬度 ≥ 600dp 時改用側邊導覽與雙欄版面
 
 Firestore 資料都放在 `/users/{uid}/…`，規則見 `firebase/firestore.rules`。
 

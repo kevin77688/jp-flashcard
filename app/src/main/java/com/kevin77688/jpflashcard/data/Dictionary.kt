@@ -33,8 +33,8 @@ class Dictionary(private val context: Context) {
     private suspend fun open(): SQLiteDatabase = mutex.withLock {
         db?.let { return it }
         withContext(Dispatchers.IO) {
-            // Re-extract whenever the app is updated, in case the dictionary changed.
-            val stamp = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
+            // Unpack again only when an app update brought a different dictionary.
+            val stamp = apkFilesStamp(context, listOf("assets/$ASSET"))
             val target = File(context.noBackupFilesDir, "jmdict.db")
             val marker = File(context.noBackupFilesDir, "jmdict.version")
             if (!target.exists() || marker.takeIf { it.exists() }?.readText() != stamp) {
