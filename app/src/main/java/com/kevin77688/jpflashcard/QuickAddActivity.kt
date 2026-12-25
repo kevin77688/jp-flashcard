@@ -22,14 +22,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.kevin77688.jpflashcard.ui.EditorScreen
+import com.kevin77688.jpflashcard.ui.editor.EditorScreen
 import com.kevin77688.jpflashcard.ui.LocalContainer
 import com.kevin77688.jpflashcard.ui.LocalIsWide
 import com.kevin77688.jpflashcard.ui.theme.JpFlashcardTheme
@@ -45,7 +45,7 @@ class QuickAddActivity : ComponentActivity() {
         val container = (application as JpFlashcardApp).container
         setContent {
             JpFlashcardTheme {
-                val user by container.auth.userFlow.collectAsState(initial = container.auth.currentUser)
+                val user by container.auth.userFlow.collectAsStateWithLifecycle(initialValue = container.auth.currentUser)
                 CompositionLocalProvider(LocalContainer provides container, LocalIsWide provides false) {
                     Box(
                         Modifier

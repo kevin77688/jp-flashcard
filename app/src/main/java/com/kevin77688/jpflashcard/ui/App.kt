@@ -26,7 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -40,7 +40,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kevin77688.jpflashcard.data.AppContainer
 import com.kevin77688.jpflashcard.ui.components.Hanko
+import com.kevin77688.jpflashcard.ui.editor.EditorScreen
+import com.kevin77688.jpflashcard.ui.home.HomeScreen
+import com.kevin77688.jpflashcard.ui.kana.KanaScreen
 import com.kevin77688.jpflashcard.ui.review.ReviewScreen
+import com.kevin77688.jpflashcard.ui.settings.SettingsScreen
+import com.kevin77688.jpflashcard.ui.words.WordsScreen
 
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("no container") }
 val LocalIsWide = staticCompositionLocalOf { false }
@@ -61,7 +66,7 @@ object Routes {
 
 @Composable
 fun App(activity: ComponentActivity, container: AppContainer) {
-    val user by container.auth.userFlow.collectAsState(initial = container.auth.currentUser)
+    val user by container.auth.userFlow.collectAsStateWithLifecycle(initialValue = container.auth.currentUser)
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     CompositionLocalProvider(LocalContainer provides container, LocalIsWide provides wide) {
         if (user == null) {

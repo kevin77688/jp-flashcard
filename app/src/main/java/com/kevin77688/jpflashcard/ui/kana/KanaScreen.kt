@@ -1,4 +1,4 @@
-package com.kevin77688.jpflashcard.ui
+package com.kevin77688.jpflashcard.ui.kana
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +33,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin77688.jpflashcard.domain.Decks
 import com.kevin77688.jpflashcard.domain.Kana
 import com.kevin77688.jpflashcard.domain.KanaGroup
@@ -49,14 +49,16 @@ import com.kevin77688.jpflashcard.domain.KanaScript
 import com.kevin77688.jpflashcard.domain.KanaSound
 import com.kevin77688.jpflashcard.domain.Srs
 import com.kevin77688.jpflashcard.domain.SrsState
+import com.kevin77688.jpflashcard.ui.LocalContainer
+import com.kevin77688.jpflashcard.ui.LocalIsWide
 import com.kevin77688.jpflashcard.ui.components.MasteryBar
 import com.kevin77688.jpflashcard.ui.theme.JaText
 
 @Composable
 fun KanaScreen(onPractice: (String) -> Unit) {
     val container = LocalContainer.current
-    val progress by container.kanaProgress.collectAsState()
-    val settings by container.settings.collectAsState()
+    val progress by container.kanaProgress.collectAsStateWithLifecycle()
+    val settings by container.settings.collectAsStateWithLifecycle()
     var script by rememberSaveable { mutableStateOf(KanaScript.HIRAGANA) }
     var group by rememberSaveable { mutableStateOf(KanaGroup.BASIC) }
     var lastTapped by rememberSaveable { mutableStateOf<String?>(null) }

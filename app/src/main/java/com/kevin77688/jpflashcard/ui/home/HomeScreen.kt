@@ -1,4 +1,4 @@
-package com.kevin77688.jpflashcard.ui
+package com.kevin77688.jpflashcard.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,25 +32,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kevin77688.jpflashcard.domain.Decks
 import com.kevin77688.jpflashcard.domain.Kana
 import com.kevin77688.jpflashcard.domain.KanaScript
 import com.kevin77688.jpflashcard.domain.Srs
+import com.kevin77688.jpflashcard.domain.SrsState
 import com.kevin77688.jpflashcard.domain.WordCard
+import com.kevin77688.jpflashcard.ui.LocalContainer
+import com.kevin77688.jpflashcard.ui.LocalIsWide
+import com.kevin77688.jpflashcard.ui.SyncButton
 import com.kevin77688.jpflashcard.ui.components.MasteryBar
 import com.kevin77688.jpflashcard.ui.components.SectionTitle
-import com.kevin77688.jpflashcard.ui.components.WordText
+import com.kevin77688.jpflashcard.ui.components.WordRow
 import com.kevin77688.jpflashcard.ui.theme.JaText
-import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
 
@@ -62,13 +67,10 @@ fun HomeScreen(
     onOpenKana: () -> Unit,
 ) {
     val container = LocalContainer.current
-    val words by container.words.collectAsState()
-    val kana by container.kanaProgress.collectAsState()
-    val settings by container.settings.collectAsState()
+    val vm = viewModel<HomeViewModel>(factory = HomeViewModel.factory(container))
+    val state by vm.state.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val wide = LocalIsWide.current
-    val now = remember(words, kana) { System.currentTimeMillis() }
-    val dueWords = words.count { it.srs.due <= now }
-    val mastered = words.count { it.srs.intervalDays >= 21 }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -80,29 +82,29 @@ fun HomeScreen(
                 .padding(horizontal = if (wide) 40.dp else 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Header()
+            Header(state.now)
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    ReviewHero(dueWords, words.size, mastered, Modifier.weight(1.3f), onReview, onAddWord)
+                    ReviewHero(state.dueWords, state.totalWords, state.masteredWords, Modifier.weight(1.3f), onReview, onAddWord)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        KanaScript.entries.forEach { KanaProgressCard(it, kana, now, onReview, Modifier.fillMaxWidth()) }
+                        KanaScript.entries.forEach { KanaProgressCard(it, state.kanaProgress, state.now, onReview, Modifier.fillMaxWidth()) }
                     }
                 }
             } else {
-                ReviewHero(dueWords, words.size, mastered, Modifier.fillMaxWidth(), onReview, onAddWord)
+                ReviewHero(state.dueWords, state.totalWords, state.masteredWords, Modifier.fillMaxWidth(), onReview, onAddWord)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    KanaScript.entries.forEach { KanaProgressCard(it, kana, now, onReview, Modifier.weight(1f)) }
+                    KanaScript.entries.forEach { KanaProgressCard(it, state.kanaProgress, state.now, onReview, Modifier.weight(1f)) }
                 }
             }
-            RecentWords(words.take(8), settings.kanaOnly, onOpenWord, onAddWord)
+            RecentWords(state.recentWords, settings.kanaOnly, onOpenWord, onAddWord)
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun Header() {
-    val today = remember { LocalDate.now() }
+private fun Header(now: Long) {
+    val today = remember(now) { Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate() }
     val weekday = today.dayOfWeek.getDisplayName(DateTextStyle.FULL, Locale.TRADITIONAL_CHINESE)
     Column {
         Text(
@@ -183,7 +185,7 @@ private fun ReviewHero(
 @Composable
 private fun KanaProgressCard(
     script: KanaScript,
-    progress: Map<String, com.kevin77688.jpflashcard.domain.SrsState>,
+    progress: Map<String, SrsState>,
     now: Long,
     onReview: (String) -> Unit,
     modifier: Modifier,
@@ -241,27 +243,5 @@ private fun RecentWords(words: List<WordCard>, kanaOnly: Boolean, onOpen: (Strin
                 }
             }
         }
-    }
-}
-
-@Composable
-fun WordRow(w: WordCard, kanaOnly: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.widthIn(min = 96.dp)) {
-            WordText(w.kanji, w.kana, w.effectiveDisplay(kanaOnly), JaText.body.copy(fontSize = 22.sp))
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(w.meaning.ifBlank { w.meaningEn.lineSequence().firstOrNull().orEmpty() }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(w.romaji, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-        Spacer(Modifier.width(12.dp))
-        MasteryBar(Srs.mastery(w.srs), Modifier.width(44.dp))
     }
 }
